@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f7fb" />
+    <title>BTL Project</title>
+    <script>
+      (() => {
+        const stored = localStorage.getItem("btlTheme");
+        const theme = stored === "dark" || stored === "light" ? stored : (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Локальный анализ Telegram</p>
+          <h1>BTL Project</h1>
+        </div>
+        <div class="topbar-side">
+          <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">Тёмная тема</button>
+          <p class="privacy">Базовая статистика считается локально. В LLM уходит только анонимизированная облегчённая версия и только после нажатия кнопки.</p>
+          <div class="privacy-badges" aria-label="Ключевые свойства приватности">
+            <span>SQLite локально</span>
+            <span>LLM вручную</span>
+            <span>Preview без текста</span>
+          </div>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <aside class="sidebar" aria-label="Загрузка и история">
+          <section class="panel upload-panel">
+            <h2>Загрузка</h2>
+            <p>Поддерживается JSON-экспорт личного диалога Telegram Desktop: `result.json`.</p>
+            <form id="uploadForm">
+              <label class="file-field">
+                <span>Файл экспорта</span>
+                <input id="file" name="file" type="file" accept="application/json" required />
+              </label>
+              <button>Загрузить и посчитать</button>
+            </form>
+          </section>
+
+          <section class="panel ethics">
+            <h2>Оговорка</h2>
+            <p>Метрики описывают только текст переписки. Паузы, скорость ответа и баланс сообщений не являются оценкой отношений или человека.</p>
+          </section>
+
+          <section class="panel history">
+            <h2>История</h2>
+            <div id="chats" class="chat-list muted">Пока пусто</div>
+            <button id="deleteChatButton" class="danger" hidden>Удалить выбранный чат</button>
+          </section>
+        </aside>
+
+        <section class="main-panel" aria-label="Анализ переписки">
+          <div id="status" class="status">Загрузите файл или выберите чат из истории.</div>
+
+          <nav class="tabs" aria-label="Разделы приложения">
+            <button class="tab-button active" data-tab="analysis">Анализ</button>
+            <button class="tab-button" data-tab="annotations">Аннотации</button>
+            <button class="tab-button" data-tab="profile">Портрет</button>
+            <button class="tab-button" data-tab="settings">Настройки</button>
+          </nav>
+
+          <div class="tab-panel active" data-panel="analysis">
+            <section class="summary-block">
+              <div class="section-heading">
+                <p class="eyebrow">Коротко</p>
+                <h2>Сводка без LLM</h2>
+              </div>
+              <div id="simple" class="simple empty-state">После загрузки здесь появятся 4–6 наблюдений простым языком.</div>
+            </section>
+
+            <section class="details-block">
+              <div class="section-heading">
+                <p class="eyebrow">Подробно</p>
+                <h2>Метрики переписки</h2>
+              </div>
+              <div id="details" class="details empty-state">Подробные показатели появятся после анализа.</div>
+            </section>
+
+            <section class="llm-block">
+              <div>
+                <h2>LLM-интерпретация</h2>
+                <p>Не запускается автоматически. Использует кэш, пока сообщения чата не изменились.</p>
+              </div>
+              <div class="llm-actions">
+                <button id="llmButton" class="secondary" hidden>Получить аналитику LLM</button>
+                <button id="llmRefreshButton" class="secondary" hidden>Обновить аналитику</button>
+                <button id="llmPreviewButton" class="secondary" hidden>Показать payload</button>
+                <button id="exportMarkdownButton" class="secondary" hidden>Экспорт Markdown</button>
+                <button id="exportHtmlButton" class="secondary" hidden>Экспорт HTML</button>
+                <label class="llm-option"><input id="includePreviewText" type="checkbox" /> Текст в preview</label>
+                <label class="llm-option"><input id="includeAnnotations" type="checkbox" /> Включить аннотации</label>
+              </div>
+              <pre id="llm" class="llm" hidden></pre>
+            </section>
+          </div>
+
+          <div class="tab-panel" data-panel="annotations">
+            <section class="annotations-block">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">Контекст</p>
+                  <h2>Аннотации периодов</h2>
+                </div>
+              </div>
+              <form id="annotationForm" class="annotation-form">
+                <input name="annotation_id" type="hidden" />
+                <label>С даты<input name="date_from" type="date" required /></label>
+                <label>По дату<input name="date_to" type="date" required /></label>
+                <label>Метка<input name="label" type="text" maxlength="80" placeholder="личная встреча" required /></label>
+                <label class="wide-input">Комментарий<input name="comment" type="text" maxlength="500" placeholder="необязательное пояснение" /></label>
+                <button class="secondary" id="annotationSubmitButton">Добавить заметку</button>
+                <button class="secondary" id="annotationCancelButton" type="button" hidden>Отменить</button>
+              </form>
+              <div id="annotations" class="annotations empty-state">Выберите чат, чтобы добавить заметки к периодам.</div>
+            </section>
+          </div>
+
+          <div class="tab-panel" data-panel="profile">
+            <section class="profile-panel section-card">
+              <h2>Цифровой портрет</h2>
+              <p>Агрегируется только по вашим сообщениям во всех чатах.</p>
+              <button id="profileButton" class="secondary">Обновить портрет</button>
+              <button id="profileLlmButton" class="secondary">LLM-интерпретация</button>
+              <div id="profile" class="profile muted">Выберите себя, чтобы построить портрет.</div>
+              <pre id="profileLlm" class="llm" hidden></pre>
+            </section>
+          </div>
+
+          <div class="tab-panel" data-panel="settings">
+            <section class="self-panel section-card">
+              <h2>Кто здесь вы</h2>
+              <p>Нужно один раз для цифрового портрета по вашим сообщениям.</p>
+              <div id="selfPicker" class="self-picker muted">Появится после загрузки чата.</div>
+            </section>
+            <section class="llm-settings-panel section-card">
+              <h2>LLM-настройки</h2>
+              <div id="llmSettings" class="profile muted">Загружаю настройки...</div>
+              <form id="llmSettingsForm" class="settings-form">
+                <label>Provider
+                  <select name="provider" required>
+                    <option value="openai">openai-compatible</option>
+                    <option value="gemini">gemini</option>
+                  </select>
+                </label>
+                <label>Base URL<input name="base_url" type="url" required /></label>
+                <label>Model<select name="model" required></select></label>
+                <label>API key<input name="api_key" type="password" placeholder="оставьте пустым, чтобы не менять" autocomplete="off" /></label>
+                <button class="secondary">Сохранить LLM-настройки</button>
+              </form>
+            </section>
+            <section class="section-card">
+              <h2>Кэш</h2>
+              <p>Кэш ускоряет повторное открытие метрик, LLM-сводок и цифрового портрета. Очистка кэша не удаляет чаты и аннотации.</p>
+              <div id="cacheStatus" class="profile muted">Загружаю статус кэша...</div>
+              <form id="cacheSettingsForm" class="settings-form compact-form">
+                <label>TTL, секунд<input name="cache_ttl_seconds" type="number" min="0" step="1" required /></label>
+                <button class="secondary">Сохранить TTL</button>
+              </form>
+              <button id="clearCacheButton" class="secondary">Очистить кэш</button>
+            </section>
+            <section class="section-card danger-zone">
+              <h2>Данные</h2>
+              <p>Полная очистка удалит все чаты, сообщения, метрики, LLM-сводки, аннотации, кэш и выбор “кто здесь вы”.</p>
+              <button id="clearDataButton" class="danger">Удалить все данные</button>
+            </section>
+          </div>
+        </section>
+      </section>
+    </main>
+    <dialog id="appDialog" class="app-dialog">
+      <form method="dialog">
+        <h2 id="dialogTitle">Подтверждение</h2>
+        <p id="dialogText"></p>
+        <div id="dialogActions" class="dialog-actions"></div>
+      </form>
+    </dialog>
+    <script src="/static/app.js"></script>
+  </body>
+</html>
